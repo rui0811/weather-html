@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f0eafa">
+<title>天气</title>
+<style>
+:root{--bg:#fffcff;--panel:#f7effb;--card:#fff;--text:#302638;--muted:#8b8191;--accent:#927bb8;--border:#e8e0eb}
+[data-theme="green"]{--bg:#fbfdf9;--panel:#edf4e8;--card:#fff;--text:#2d3829;--muted:#7e8978;--accent:#86a477;--border:#e0e8da}
+[data-theme="blue"]{--bg:#fbfdff;--panel:#eaf2f8;--card:#fff;--text:#293b4b;--muted:#7d8d9b;--accent:#6899bd;--border:#dfe8ef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;transition:background .2s,color .2s}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;transition:background .15s,transform .08s;touch-action:manipulation}
+button:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{max-width:640px;margin:auto;padding:12px 14px 22px;min-height:100vh;min-height:100dvh}
+
+/* 顶部：搜索 + 定位 */
+.topbar{display:flex;gap:8px;align-items:center;position:relative}
+.search{flex:1;min-width:0;display:flex;align-items:center;background:var(--panel);border-radius:14px;padding:0 6px 0 14px}
+.search input{flex:1;min-width:0;border:0;background:transparent;padding:12px 0;font-size:15px;outline:none}
+.search input::placeholder{color:var(--muted)}
+.search button{background:transparent;color:var(--accent);padding:8px;line-height:0}
+.pill{background:var(--panel);color:var(--accent);border-radius:14px;padding:12px 14px;font-size:14px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.pill svg.i{width:16px;height:16px}
+[hidden]{display:none!important}
+svg.i{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.results{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(48,38,56,.12);overflow:hidden}
+.results[hidden]{display:none}
+.results button{display:block;width:100%;text-align:left;background:transparent;padding:12px 14px;border-bottom:1px solid var(--border)}
+.results button:last-child{border-bottom:0}
+.results button:active{background:var(--panel);transform:none}
+.results small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.results p{margin:0;padding:14px;color:var(--muted);font-size:14px}
+
+/* 主体 */
+#main{margin-top:12px;transition:opacity .2s}
+#main.loading{opacity:.55}
+.hero{background:var(--accent);color:#fff;border-radius:24px;padding:20px 20px 18px}
+.hero .place{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.hero h1{margin:0;font-size:20px;font-weight:650;letter-spacing:-.2px;overflow-wrap:anywhere}
+.hero .sub{font-size:12px;opacity:.8;white-space:nowrap}
+.hero .now{display:flex;align-items:center;justify-content:space-between;margin:8px 0 4px}
+.hero .temp{font-size:76px;font-weight:300;letter-spacing:-3px;line-height:1}
+.hero .temp sup{font-size:34px;font-weight:300;letter-spacing:0;vertical-align:top;position:relative;top:6px}
+.hero svg.big{width:84px;height:84px;fill:none;stroke:#fff;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.hero .desc{font-size:17px;font-weight:550}
+.hero .range{font-size:13px;opacity:.85;margin-top:4px}
+
+h2{font-size:13px;font-weight:600;color:var(--muted);margin:20px 4px 8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--panel);border-radius:16px;padding:12px}
+.tile small{display:block;color:var(--muted);font-size:12px;margin-bottom:5px}
+.tile strong{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.tile span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+
+.hourly{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hourly::-webkit-scrollbar{display:none}
+.hour{flex:0 0 auto;min-width:58px;background:var(--panel);border-radius:16px;padding:10px 6px;text-align:center}
+.hour.first{background:var(--accent);color:#fff}
+.hour .t{font-size:12px;color:var(--muted)}
+.hour.first .t{color:#fff;opacity:.85}
+.hour svg.i{width:24px;height:24px;margin:8px auto;color:var(--accent)}
+.hour.first svg.i{color:#fff}
+.hour b{font-size:15px;font-weight:600}
+.hour .p{font-size:11px;color:var(--accent);height:14px;margin-top:3px}
+.hour.first .p{color:#fff}
+
+.daily{background:var(--panel);border-radius:18px;padding:4px 14px}
+.day{display:grid;grid-template-columns:42px 24px 36px 30px minmax(0,1fr) 30px;align-items:center;gap:6px;padding:11px 0;font-size:15px;border-bottom:1px solid var(--border)}
+.day:last-child{border-bottom:0}
+.day .n{font-weight:550}
+.day svg.i{width:22px;height:22px;color:var(--accent)}
+.day .p{font-size:12px;color:var(--accent)}
+.day .lo{color:var(--muted);text-align:right}
+.day .hi{text-align:right;font-weight:600}
+.bar{height:5px;border-radius:3px;background:var(--border);position:relative}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--accent)}
+
+.foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:20px}
+.foot .pill{padding:10px 13px;font-size:13px}
+.credit{font-size:11px;color:var(--muted);text-align:center;margin-top:14px;line-height:1.6}
+.note{background:var(--panel);border-radius:18px;padding:22px 18px;text-align:center;color:var(--muted);line-height:1.7}
+.note button{margin-top:12px;background:var(--accent);color:#fff;border-radius:12px;padding:10px 20px}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:20;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet-in{max-width:640px;margin:auto;padding:12px 14px 110px;min-height:100%}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;min-height:46px}
+.sheet-head h3{margin:0;font-size:17px;font-weight:650}
+.sheet-head .search{flex:1}
+.back{background:transparent;color:var(--accent);font-weight:600;padding:10px 4px;font-size:15px;min-width:52px;text-align:left}
+.sheet-head span{min-width:52px}
+.city{display:flex;align-items:center;background:var(--panel);border-radius:18px;margin-bottom:10px}
+.city.cur{box-shadow:inset 0 0 0 2px var(--accent)}
+.cinfo{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:transparent;text-align:left;padding:16px 4px 16px 16px}
+.cname b{display:block;font-size:17px;font-weight:600}
+.cname small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.ctemp{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.ctemp svg.i{color:var(--accent);width:24px;height:24px}
+.ctemp b{font-size:20px;font-weight:500}
+.ctemp small{color:var(--muted);font-size:12px}
+.cdel{background:transparent;color:var(--muted);padding:16px 16px 16px 10px;font-size:15px;line-height:1}
+.results.inline{position:static;box-shadow:none;margin-top:0;background:var(--panel);border:0}
+.results.inline p{color:var(--muted)}
+.fab{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;font-size:34px;font-weight:300;line-height:1;box-shadow:0 8px 20px rgba(48,38,56,.22)}
+.fab:active{transform:translateX(-50%) scale(.95)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:13px;max-width:90vw;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:.95}
+
+/* ===== PC 适配 ===== */
+.results button.kb{background:var(--panel)}
+@media(hover:hover) and (pointer:fine){
+ .pill:hover,.back:hover{filter:brightness(.95)}
+ .results button:hover{background:var(--panel)}
+ .city:hover{filter:brightness(.97)}
+ .cdel:hover{color:var(--text)}
+ .note button:hover,.fab:hover{filter:brightness(1.08)}
+ .hourly{scrollbar-width:thin;cursor:grab}
+ .hourly.dragging{cursor:grabbing;-webkit-user-select:none;user-select:none}
+ .sheet{scrollbar-width:thin}
+}
+@media(min-width:900px){
+ .app{max-width:1080px;padding:22px 32px 28px}
+ .topbar{max-width:560px}
+ .wx-cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 32px;align-items:start}
+ .wx-r h2:first-child{margin-top:0}
+ .hero{padding:26px 28px 24px}
+ .hero h1{font-size:24px}
+ .daily{padding:6px 20px}
+ .day{font-size:16px;padding:14px 0;grid-template-columns:56px 26px 40px 34px minmax(0,1fr) 34px}
+ .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .sheet-in{max-width:880px}
+ #cityList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #cityList .city{margin-bottom:0}
+ #cityList .note{grid-column:1/-1}
+}
+</style>
+</head>
+<body data-theme="purple">
+<div class="app">
+  <div class="topbar">
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="q" type="search" placeholder="搜索城市" enterkeyhint="search" aria-label="搜索城市">
+      <button type="submit" aria-label="搜索"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+    </form>
+    <button class="pill" id="cityBtn" type="button"><svg class="i" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>城市</button>
+    <div class="results" id="results" hidden></div>
+  </div>
+
+  <main id="main"><div class="note">正在获取天气…</div></main>
+
+  <div class="foot">
+    <button class="pill" id="themeBtn" type="button">◉ 莫奈紫</button>
+    <button class="pill" id="refreshBtn" type="button">↻ 刷新</button>
+  </div>
+  <div class="credit">天气数据来自 Open-Meteo（open-meteo.com）<br>需要联网使用</div>
+</div>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-in">
+    <div class="sheet-head" id="listHead"><button class="back" id="sheetBack" type="button">← 返回</button><h3>我的城市</h3><span></span></div>
+    <form class="sheet-head" id="addHead" autocomplete="off" hidden>
+      <div class="search"><input id="addQ" type="search" placeholder="搜索城市" enterkeyhint="search" aria-label="搜索要添加的城市"></div>
+      <button class="back" id="addCancel" type="button">取消</button>
+    </form>
+    <div id="cityList"></div>
+    <div class="results inline" id="addResults" hidden></div>
+    <button class="fab" id="addBtn" type="button" aria-label="添加城市">+</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* ---------- 小工具 ---------- */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
+const deg=n=>Math.round(n)+"°";
+let toastTimer;
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2600);}
+
+/* ---------- 主题 ---------- */
+const themes=[["purple","莫奈紫","#f0eafa"],["green","抹茶绿","#e6f0df"],["blue","海洋蓝","#e2eef7"]];
+let themeIndex=Math.max(0,themes.findIndex(t=>t[0]===lsGet("wx_theme")));
+function applyTheme(){
+ const t=themes[themeIndex];document.body.dataset.theme=t[0];$("themeBtn").textContent="◉ "+t[1];
+ document.querySelector('meta[name="theme-color"]').setAttribute("content",t[2]);
+}
+$("themeBtn").addEventListener("click",()=>{themeIndex=(themeIndex+1)%themes.length;lsSet("wx_theme",themes[themeIndex][0]);applyTheme();});
+applyTheme();
+
+/* ---------- 天气代码与图标 ---------- */
+const WMO={0:["晴","clear"],1:["基本晴朗","clear"],2:["局部多云","partly"],3:["阴","cloud"],45:["雾","fog"],48:["雾凇","fog"],
+51:["小毛毛雨","rain"],53:["毛毛雨","rain"],55:["大毛毛雨","rain"],56:["冻毛毛雨","rain"],57:["强冻毛毛雨","rain"],
+61:["小雨","rain"],63:["中雨","rain"],65:["大雨","rain"],66:["冻雨","rain"],67:["强冻雨","rain"],
+71:["小雪","snow"],73:["中雪","snow"],75:["大雪","snow"],77:["雪粒","snow"],
+80:["小阵雨","rain"],81:["阵雨","rain"],82:["强阵雨","rain"],85:["小阵雪","snow"],86:["大阵雪","snow"],
+95:["雷暴","thunder"],96:["雷暴伴小冰雹","thunder"],99:["雷暴伴大冰雹","thunder"]};
+const CLOUD="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z";
+const RAINCLOUD="M4 14.9A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 2.5 8.2";
+const ICONS={
+ sun:"<circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'/>",
+ moon:"<path d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z'/>",
+ partly:"<path d='M12 2v2M4.9 4.9l1.4 1.4M20 12h2M19.1 4.9l-1.4 1.4M15.9 12.7a4 4 0 0 0-5.9-4.2M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6Z'/>",
+ cloud:"<path d='"+CLOUD+"'/>",
+ rain:"<path d='"+RAINCLOUD+"'/><path d='M16 14v6M8 14v6M12 16v6'/>",
+ snow:"<path d='"+RAINCLOUD+"'/><path d='M8 15h.01M8 19h.01M12 17h.01M12 21h.01M16 15h.01M16 19h.01'/>",
+ thunder:"<path d='M6 16.3A7 7 0 1 1 15.7 8h1.8a4.5 4.5 0 0 1 .5 9'/><path d='m13 12-3 5h4l-3 5'/>",
+ fog:"<path d='"+RAINCLOUD+"'/><path d='M16 17H7M17 21H9'/>"
+};
+function wx(code,isDay){
+ const m=WMO[code]||["未知","cloud"];
+ let kind=m[1];if(kind==="clear")kind=isDay?"sun":"moon";
+ return {text:m[0],kind};
+}
+const svg=(kind,cls)=>'<svg class="'+(cls||"i")+'" viewBox="0 0 24 24" aria-hidden="true">'+ICONS[kind]+'</svg>';
+
+/* ---------- 风、紫外线 ---------- */
+const DIRS=["北","东北","东","东南","南","西南","西","西北"];
+const windDir=d=>DIRS[Math.round(d/45)%8]+"风";
+const BF=[1,6,12,20,29,39,50,62,75,89,103,118];
+const windLevel=k=>{let l=0;while(l<BF.length&&k>=BF[l])l++;return l;};
+const uvText=u=>u<=2?"弱":u<=5?"中等":u<=7?"强":u<=10?"很强":"极强";
+
+/* ---------- 渲染 ---------- */
+function dayLabel(i,s){if(i===0)return "今天";if(i===1)return "明天";return "周"+"日一二三四五六"[new Date(s+"T12:00:00").getDay()];}
+function render(place,d,fromCache){
+ const c=d.current,dl=d.daily,h=d.hourly;
+ const now=wx(c.weather_code,c.is_day);
+ let s=h.time.findIndex(t=>t>=c.time.slice(0,13)+":00");if(s<0)s=0;
+ const hours=[];
+ for(let k=s;k<Math.min(s+24,h.time.length);k++){
+  const hr=+h.time[k].slice(11,13),day=hr>=6&&hr<18,w=wx(h.weather_code[k],day);
+  const p=h.precipitation_probability?h.precipitation_probability[k]:0;
+  hours.push('<div class="hour'+(k===s?' first':'')+'"><div class="t">'+(k===s?"现在":hr+"时")+'</div>'+svg(w.kind)+'<b>'+deg(h.temperature_2m[k])+'</b><div class="p">'+(p>=20?p+"%":"")+'</div></div>');
+ }
+ const gmin=Math.min(...dl.temperature_2m_min),gmax=Math.max(...dl.temperature_2m_max),span=Math.max(gmax-gmin,1);
+ const days=dl.time.map((t,i)=>{
+  const w=wx(dl.weather_code[i],true),lo=dl.temperature_2m_min[i],hi=dl.temperature_2m_max[i],p=dl.precipitation_probability_max?dl.precipitation_probability_max[i]:0;
+  const left=((lo-gmin)/span*100).toFixed(1),width=Math.max((hi-lo)/span*100,6).toFixed(1);
+  return '<div class="day"><span class="n">'+dayLabel(i,t)+'</span>'+svg(w.kind)+'<span class="p">'+(p>=20?p+"%":"")+'</span><span class="lo">'+deg(lo)+'</span><div class="bar"><i style="left:'+left+'%;width:'+width+'%"></i></div><span class="hi">'+deg(hi)+'</span></div>';
+ }).join("");
+ const lvl=windLevel(c.wind_speed_10m),uv=dl.uv_index_max?dl.uv_index_max[0]:null;
+ $("main").innerHTML=
+  '<div class="wx-cols"><div class="wx-l">'+
+  '<section class="hero"><div class="place"><h1>'+esc(place.name)+'</h1><span class="sub">'+(fromCache?"上次更新 ":"当地时间 ")+c.time.slice(11,16)+'</span></div>'+
+  '<div class="now"><div class="temp">'+Math.round(c.temperature_2m)+'<sup>°</sup></div>'+svg(now.kind,"big")+'</div>'+
+  '<div class="desc">'+now.text+'</div><div class="range">最高 '+deg(dl.temperature_2m_max[0])+'　最低 '+deg(dl.temperature_2m_min[0])+(place.sub?'　'+esc(place.sub):'')+'</div></section>'+
+  '<h2>未来 24 小时</h2><div class="hourly">'+hours.join("")+'</div></div>'+
+  '<div class="wx-r"><h2>未来 7 天</h2><div class="daily">'+days+'</div></div></div>'+
+  '<h2>详细信息</h2><div class="grid">'+
+   '<div class="tile"><small>体感</small><strong>'+deg(c.apparent_temperature)+'</strong></div>'+
+   '<div class="tile"><small>湿度</small><strong>'+Math.round(c.relative_humidity_2m)+'%</strong></div>'+
+   '<div class="tile"><small>风</small><strong>'+windDir(c.wind_direction_10m)+' '+lvl+'级</strong><span>'+Math.round(c.wind_speed_10m)+' 千米/时</span></div>'+
+   '<div class="tile"><small>气压</small><strong>'+Math.round(c.surface_pressure)+'</strong><span>百帕</span></div>'+
+   '<div class="tile"><small>今日紫外线</small><strong>'+(uv==null?"–":Math.round(uv)+" "+uvText(uv))+'</strong></div>'+
+   '<div class="tile"><small>日出 / 日落</small><strong>'+dl.sunrise[0].slice(11,16)+'</strong><span>'+dl.sunset[0].slice(11,16)+'</span></div>'+
+  '</div>';
+ $("main").classList.remove("loading");
+}
+function showError(msg,canRetry){
+ $("main").classList.remove("loading");
+ $("main").innerHTML='<div class="note">'+esc(msg)+(canRetry?'<br><button id="retryBtn" type="button">重试</button>':'')+'</div>';
+ const r=$("retryBtn");if(r)r.addEventListener("click",()=>loadWeather(place));
+}
+
+/* ---------- 数据请求 ---------- */
+let place=lsGet("wx_place")||{name:"北京",lat:39.9042,lon:116.4074,sub:"中国"};
+let lastData=null,lastFetch=0,reqId=0;
+async function getJSON(url){
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+ try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error("HTTP "+r.status);return await r.json();}
+ finally{clearTimeout(timer);}
+}
+async function loadWeather(p){
+ place=p;lsSet("wx_place",p);
+ const id=++reqId;
+ $("main").classList.add("loading");
+ const url="https://api.open-meteo.com/v1/forecast?latitude="+p.lat+"&longitude="+p.lon+
+  "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,is_day"+
+  "&hourly=temperature_2m,weather_code,precipitation_probability"+
+  "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"+
+  "&timezone=auto&forecast_days=7";
+ try{
+  const d=await getJSON(url);
+  if(id!==reqId)return;
+  lastData=d;lastFetch=Date.now();
+  lsSet("wx_cache",{place:p,data:d});
+  render(p,d,false);
+ }catch(e){
+  if(id!==reqId)return;
+  const cache=lsGet("wx_cache");
+  if(cache&&cache.place&&cache.place.lat===p.lat&&cache.place.lon===p.lon){
+   render(p,cache.data,true);toast("刷新失败，显示的是上次的数据");
+  }else showError("没能获取天气。请检查网络后重试。",true);
+ }
+}
+
+/* ---------- 内置城市库（支持拼音 / 拼音首字母 / 中文搜索） ---------- */
+const CITY_DATA=`北京|bei jing|39.90|116.41|中国
+上海|shang hai|31.23|121.47|中国
+天津|tian jin|39.12|117.19|中国
+重庆|chong qing|29.56|106.55|中国
+广州|guang zhou|23.13|113.26|中国
+深圳|shen zhen|22.54|114.06|中国
+成都|cheng du|30.66|104.07|中国
+杭州|hang zhou|30.27|120.16|中国
+武汉|wu han|30.59|114.31|中国
+西安|xi an|34.34|108.94|中国
+南京|nan jing|32.06|118.80|中国
+长沙|chang sha|28.23|112.94|中国
+郑州|zheng zhou|34.75|113.62|中国
+济南|ji nan|36.65|117.00|中国
+青岛|qing dao|36.07|120.38|中国
+沈阳|shen yang|41.80|123.43|中国
+大连|da lian|38.91|121.61|中国
+哈尔滨|ha er bin|45.80|126.53|中国
+长春|chang chun|43.88|125.32|中国
+石家庄|shi jia zhuang|38.04|114.51|中国
+太原|tai yuan|37.87|112.55|中国
+呼和浩特|hu he hao te|40.84|111.75|中国
+合肥|he fei|31.82|117.23|中国
+南昌|nan chang|28.68|115.86|中国
+福州|fu zhou|26.07|119.30|中国
+厦门|xia men|24.48|118.09|中国
+南宁|nan ning|22.82|108.32|中国
+海口|hai kou|20.04|110.20|中国
+三亚|san ya|18.25|109.51|中国
+贵阳|gui yang|26.65|106.63|中国
+昆明|kun ming|25.04|102.71|中国
+拉萨|la sa|29.65|91.14|中国
+兰州|lan zhou|36.06|103.83|中国
+西宁|xi ning|36.62|101.78|中国
+银川|yin chuan|38.49|106.23|中国
+乌鲁木齐|wu lu mu qi|43.83|87.62|中国
+苏州|su zhou|31.30|120.58|中国
+无锡|wu xi|31.49|120.31|中国
+宁波|ning bo|29.87|121.54|中国
+温州|wen zhou|28.00|120.70|中国
+东莞|dong guan|23.02|113.75|中国
+佛山|fo shan|23.02|113.12|中国
+珠海|zhu hai|22.27|113.58|中国
+惠州|hui zhou|23.11|114.42|中国
+中山|zhong shan|22.52|113.39|中国
+汕头|shan tou|23.35|116.68|中国
+湛江|zhan jiang|21.27|110.36|中国
+烟台|yan tai|37.46|121.45|中国
+威海|wei hai|37.51|122.12|中国
+潍坊|wei fang|36.71|119.16|中国
+淄博|zi bo|36.81|118.05|中国
+济宁|ji ning|35.41|116.59|中国
+临沂|lin yi|35.10|118.36|中国
+徐州|xu zhou|34.26|117.19|中国
+常州|chang zhou|31.81|119.97|中国
+南通|nan tong|31.98|120.89|中国
+扬州|yang zhou|32.39|119.41|中国
+连云港|lian yun gang|34.60|119.22|中国
+盐城|yan cheng|33.35|120.16|中国
+嘉兴|jia xing|30.75|120.76|中国
+绍兴|shao xing|30.00|120.58|中国
+金华|jin hua|29.08|119.65|中国
+芜湖|wu hu|31.35|118.43|中国
+安庆|an qing|30.54|117.06|中国
+九江|jiu jiang|29.71|116.00|中国
+赣州|gan zhou|25.83|114.93|中国
+泉州|quan zhou|24.87|118.68|中国
+漳州|zhang zhou|24.51|117.65|中国
+莆田|pu tian|25.43|119.01|中国
+洛阳|luo yang|34.62|112.45|中国
+开封|kai feng|34.80|114.31|中国
+唐山|tang shan|39.63|118.18|中国
+保定|bao ding|38.87|115.46|中国
+邯郸|han dan|36.61|114.49|中国
+承德|cheng de|40.95|117.96|中国
+张家口|zhang jia kou|40.77|114.89|中国
+秦皇岛|qin huang dao|39.94|119.60|中国
+大同|da tong|40.08|113.30|中国
+包头|bao tou|40.66|109.84|中国
+鄂尔多斯|e er duo si|39.61|109.78|中国
+呼伦贝尔|hu lun bei er|49.21|119.77|中国
+吉林|ji lin|43.84|126.55|中国
+延吉|yan ji|42.89|129.51|中国
+齐齐哈尔|qi qi ha er|47.35|123.92|中国
+大庆|da qing|46.59|125.10|中国
+桂林|gui lin|25.27|110.29|中国
+柳州|liu zhou|24.33|109.43|中国
+北海|bei hai|21.48|109.12|中国
+绵阳|mian yang|31.47|104.68|中国
+宜昌|yi chang|30.69|111.29|中国
+襄阳|xiang yang|32.01|112.12|中国
+岳阳|yue yang|29.36|113.13|中国
+株洲|zhu zhou|27.83|113.13|中国
+张家界|zhang jia jie|29.12|110.48|中国
+黄山|huang shan|29.71|118.34|中国
+丽江|li jiang|26.87|100.23|中国
+大理|da li|25.61|100.27|中国
+香格里拉|xiang ge li la|27.83|99.70|中国
+景洪|jing hong|22.00|100.80|中国
+喀什|ka shi|39.47|75.99|中国
+敦煌|dun huang|40.14|94.66|中国
+香港|xiang gang|22.32|114.17|中国香港
+澳门|ao men|22.20|113.55|中国澳门
+台北|tai bei|25.03|121.57|中国台湾
+高雄|gao xiong|22.63|120.30|中国台湾
+东京|dong jing|35.68|139.69|日本
+大阪|da ban|34.69|135.50|日本
+京都|jing du|35.01|135.77|日本
+名古屋|ming gu wu|35.18|136.91|日本
+札幌|zha huang|43.06|141.35|日本
+福冈|fu gang|33.59|130.40|日本
+横滨|heng bin|35.44|139.64|日本
+首尔|shou er|37.57|126.98|韩国
+釜山|fu shan|35.18|129.08|韩国
+平壤|ping rang|39.04|125.76|朝鲜
+乌兰巴托|wu lan ba tuo|47.89|106.91|蒙古
+新加坡|xin jia po|1.35|103.82|新加坡
+曼谷|man gu|13.76|100.50|泰国
+清迈|qing mai|18.79|98.98|泰国
+普吉岛|pu ji dao|7.88|98.39|泰国
+吉隆坡|ji long po|3.14|101.69|马来西亚
+雅加达|ya jia da|-6.21|106.85|印度尼西亚
+巴厘岛|ba li dao|-8.41|115.19|印度尼西亚
+马尼拉|ma ni la|14.60|120.98|菲律宾
+河内|he nei|21.03|105.85|越南
+胡志明市|hu zhi ming shi|10.82|106.63|越南
+金边|jin bian|11.56|104.93|柬埔寨
+仰光|yang guang|16.84|96.17|缅甸
+新德里|xin de li|28.61|77.21|印度
+孟买|meng mai|19.08|72.88|印度
+班加罗尔|ban jia luo er|12.97|77.59|印度
+加德满都|jia de man du|27.72|85.32|尼泊尔
+科伦坡|ke lun po|6.93|79.86|斯里兰卡
+达卡|da ka|23.81|90.41|孟加拉国
+伊斯兰堡|yi si lan bao|33.69|73.05|巴基斯坦
+卡拉奇|ka la qi|24.86|67.01|巴基斯坦
+塔什干|ta shi gan|41.30|69.24|乌兹别克斯坦
+阿拉木图|a la mu tu|43.24|76.89|哈萨克斯坦
+德黑兰|de hei lan|35.69|51.39|伊朗
+迪拜|di bai|25.20|55.27|阿联酋
+阿布扎比|a bu zha bi|24.45|54.38|阿联酋
+多哈|duo ha|25.29|51.53|卡塔尔
+利雅得|li ya de|24.71|46.68|沙特阿拉伯
+伊斯坦布尔|yi si tan bu er|41.01|28.98|土耳其
+安卡拉|an ka la|39.93|32.86|土耳其
+特拉维夫|te la wei fu|32.09|34.78|以色列
+耶路撒冷|ye lu sa leng|31.77|35.22|以色列
+开罗|kai luo|30.04|31.24|埃及
+卡萨布兰卡|ka sa bu lan ka|33.57|-7.59|摩洛哥
+拉各斯|la ge si|6.52|3.38|尼日利亚
+内罗毕|nei luo bi|-1.29|36.82|肯尼亚
+亚的斯亚贝巴|ya di si ya bei ba|9.03|38.74|埃塞俄比亚
+约翰内斯堡|yue han nei si bao|-26.20|28.05|南非
+开普敦|kai pu dun|-33.92|18.42|南非
+伦敦|lun dun|51.51|-0.13|英国
+曼彻斯特|man che si te|53.48|-2.24|英国
+爱丁堡|ai ding bao|55.95|-3.19|英国
+伯明翰|bo ming han|52.49|-1.89|英国
+利物浦|li wu pu|53.41|-2.98|英国
+都柏林|du bo lin|53.35|-6.26|爱尔兰
+巴黎|ba li|48.86|2.35|法国
+马赛|ma sai|43.30|5.37|法国
+里昂|li ang|45.76|4.84|法国
+尼斯|ni si|43.70|7.27|法国
+柏林|bo lin|52.52|13.41|德国
+慕尼黑|mu ni hei|48.14|11.58|德国
+法兰克福|fa lan ke fu|50.11|8.68|德国
+汉堡|han bao|53.55|9.99|德国
+科隆|ke long|50.94|6.96|德国
+德累斯顿|de lei si dun|51.05|13.74|德国
+莱比锡|lai bi xi|51.34|12.37|德国
+斯图加特|si tu jia te|48.78|9.18|德国
+杜塞尔多夫|du sai er duo fu|51.23|6.78|德国
+维也纳|wei ye na|48.21|16.37|奥地利
+苏黎世|su li shi|47.38|8.54|瑞士
+日内瓦|ri nei wa|46.20|6.14|瑞士
+罗马|luo ma|41.90|12.50|意大利
+米兰|mi lan|45.46|9.19|意大利
+威尼斯|wei ni si|45.44|12.32|意大利
+佛罗伦萨|fo luo lun sa|43.77|11.26|意大利
+那不勒斯|na bu le si|40.85|14.27|意大利
+马德里|ma de li|40.42|-3.70|西班牙
+巴塞罗那|ba sai luo na|41.39|2.17|西班牙
+里斯本|li si ben|38.72|-9.14|葡萄牙
+阿姆斯特丹|a mu si te dan|52.37|4.90|荷兰
+布鲁塞尔|bu lu sai er|50.85|4.35|比利时
+哥本哈根|ge ben ha gen|55.68|12.57|丹麦
+斯德哥尔摩|si de ge er mo|59.33|18.07|瑞典
+奥斯陆|ao si lu|59.91|10.75|挪威
+赫尔辛基|he er xin ji|60.17|24.94|芬兰
+雷克雅未克|lei ke ya wei ke|64.15|-21.94|冰岛
+华沙|hua sha|52.23|21.01|波兰
+布拉格|bu la ge|50.08|14.44|捷克
+布达佩斯|bu da pei si|47.50|19.04|匈牙利
+雅典|ya dian|37.98|23.73|希腊
+莫斯科|mo si ke|55.76|37.62|俄罗斯
+圣彼得堡|sheng bi de bao|59.93|30.34|俄罗斯
+基辅|ji fu|50.45|30.52|乌克兰
+布加勒斯特|bu jia le si te|44.43|26.10|罗马尼亚
+纽约|niu yue|40.71|-74.01|美国
+洛杉矶|luo shan ji|34.05|-118.24|美国
+旧金山|jiu jin shan|37.77|-122.42|美国
+芝加哥|zhi jia ge|41.88|-87.63|美国
+华盛顿|hua sheng dun|38.91|-77.04|美国
+波士顿|bo shi dun|42.36|-71.06|美国
+西雅图|xi ya tu|47.61|-122.33|美国
+拉斯维加斯|la si wei jia si|36.17|-115.14|美国
+迈阿密|mai a mi|25.76|-80.19|美国
+休斯敦|xiu si dun|29.76|-95.37|美国
+达拉斯|da la si|32.78|-96.80|美国
+亚特兰大|ya te lan da|33.75|-84.39|美国
+丹佛|dan fo|39.74|-104.99|美国
+波特兰|bo te lan|45.52|-122.68|美国
+圣地亚哥|sheng di ya ge|32.72|-117.16|美国
+檀香山|tan xiang shan|21.31|-157.86|美国
+安克雷奇|an ke lei qi|61.22|-149.90|美国
+多伦多|duo lun duo|43.65|-79.38|加拿大
+温哥华|wen ge hua|49.28|-123.12|加拿大
+蒙特利尔|meng te li er|45.50|-73.57|加拿大
+渥太华|wo tai hua|45.42|-75.70|加拿大
+卡尔加里|ka er jia li|51.05|-114.07|加拿大
+墨西哥城|mo xi ge cheng|19.43|-99.13|墨西哥
+哈瓦那|ha wa na|23.11|-82.37|古巴
+圣保罗|sheng bao luo|-23.55|-46.63|巴西
+里约热内卢|li yue re nei lu|-22.91|-43.17|巴西
+布宜诺斯艾利斯|bu yi nuo si ai li si|-34.60|-58.38|阿根廷
+圣地亚哥|sheng di ya ge|-33.45|-70.67|智利
+利马|li ma|-12.05|-77.04|秘鲁
+波哥大|bo ge da|4.71|-74.07|哥伦比亚
+悉尼|xi ni|-33.87|151.21|澳大利亚
+墨尔本|mo er ben|-37.81|144.96|澳大利亚
+布里斯班|bu li si ban|-27.47|153.03|澳大利亚
+珀斯|po si|-31.95|115.86|澳大利亚
+奥克兰|ao ke lan|-36.85|174.76|新西兰
+惠灵顿|hui ling dun|-41.29|174.78|新西兰`;
+const CITIES=CITY_DATA.trim().split("\n").map(l=>{
+ const [name,py,la,lo,sub]=l.split("|"),syl=py.split(" ");
+ return {name,full:syl.join(""),ini:syl.map(s=>s[0]).join(""),lat:+la,lon:+lo,sub};
+});
+const near=(a,b,t)=>Math.abs(a.lat-b.lat)<t&&Math.abs(a.lon-b.lon)<t;
+function localSearch(q){
+ if(/[^\x00-\x7f]/.test(q)){
+  return CITIES.filter(c=>c.name.includes(q))
+   .sort((a,b)=>(b.name.startsWith(q)-a.name.startsWith(q))||a.name.length-b.name.length).slice(0,6);
+ }
+ const k=q.toLowerCase().replace(/[^a-z]/g,"");
+ if(!k)return [];
+ const out=[];
+ CITIES.forEach(c=>{
+  let s=-1;
+  if(c.full===k)s=0;
+  else if(k.length>=2&&c.ini===k)s=0.5;
+  else if(c.full.startsWith(k))s=1;
+  else if(k.length>=3&&c.ini.startsWith(k))s=2;
+  if(s>=0)out.push([s,c]);
+ });
+ return out.sort((a,b)=>a[0]-b[0]||a[1].full.length-b[1].full.length).slice(0,6).map(x=>x[1]);
+}
+
+/* ---------- 搜索（本地拼音库 + Open-Meteo 地名库） ---------- */
+let sid=0;
+async function findPlaces(q,onUpdate){
+ const id=++sid,local=localSearch(q),latin=/^[\x00-\x7f]*$/.test(q);
+ const needApi=!(latin&&local.length);
+ onUpdate(local,needApi,false);
+ if(!needApi)return;
+ try{
+  const j=await getJSON("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(q)+"&count=6&language=zh&format=json");
+  if(id!==sid)return;
+  const merged=local.slice();
+  (j.results||[]).forEach(r=>{
+   const p={name:r.name,lat:r.latitude,lon:r.longitude,sub:[r.admin1,r.country].filter(Boolean).join("，")};
+   if(!merged.some(m=>near(m,p,0.15)))merged.push(p);
+  });
+  onUpdate(merged.slice(0,8),false,false);
+ }catch(e){if(id===sid)onUpdate(local,false,true);}
+}
+function showResults(box,q,list,pending,failed,onPick){
+ if(!list.length){
+  box.innerHTML="<p>"+(pending?"搜索中…":failed?"搜索失败，请检查网络":"没有找到“"+esc(q)+"”。可以试试中文名、英文名或拼音")+"</p>";
+  box.hidden=false;return;
+ }
+ box.innerHTML=list.map((r,i)=>'<button type="button" data-i="'+i+'">'+esc(r.name)+(r.sub?'<small>'+esc(r.sub)+'</small>':'')+'</button>').join("")+(pending?"<p>搜索中…</p>":"");
+ box.hidden=false;
+ box.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>onPick(list[+b.dataset.i])));
+}
+
+/* ---------- 主页搜索：只查看天气，不添加 ---------- */
+const results=$("results");
+let searchTimer;
+function choose(p){results.hidden=true;$("q").value="";$("q").blur();loadWeather(p);}
+function mainSearch(v){
+ const q=v.trim();
+ if(!q){sid++;results.hidden=true;return;}
+ findPlaces(q,(list,pending,failed)=>showResults(results,q,list,pending,failed,choose));
+}
+$("q").addEventListener("input",e=>{clearTimeout(searchTimer);const v=e.target.value;if(!v.trim()){sid++;results.hidden=true;return;}searchTimer=setTimeout(()=>mainSearch(v),250);});
+$("searchForm").addEventListener("submit",e=>{e.preventDefault();clearTimeout(searchTimer);mainSearch($("q").value);});
+document.addEventListener("click",e=>{if(!e.target.closest(".topbar"))results.hidden=true;});
+
+/* ---------- 城市页：已添加的城市 ---------- */
+let cities=lsGet("wx_cities");
+if(!Array.isArray(cities)||!cities.length){cities=[{name:place.name,lat:place.lat,lon:place.lon,sub:place.sub||""}];lsSet("wx_cities",cities);}
+const sheet=$("sheet");
+let cityWx={},wxToken=0;
+function renderCities(){
+ const box=$("cityList");
+ if(!cities.length){box.innerHTML='<div class="note">还没有添加城市<br>点下方的 + 添加</div>';return;}
+ box.innerHTML=cities.map((c,i)=>{
+  const w=cityWx[c.lat+","+c.lon];
+  return '<div class="city'+(near(c,place,0.15)?' cur':'')+'"><button class="cinfo" type="button" data-go="'+i+'"><span class="cname"><b>'+esc(c.name)+'</b><small>'+esc(c.sub||"")+'</small></span>'+
+   '<span class="ctemp">'+(w?svg(w.kind)+'<b>'+deg(w.t)+'</b><small>'+deg(w.lo)+' / '+deg(w.hi)+'</small>':'<small>–</small>')+'</span></button>'+
+   '<button class="cdel" type="button" data-del="'+i+'" aria-label="移除 '+esc(c.name)+'">✕</button></div>';
+ }).join("");
+}
+async function loadCityWx(){
+ const list=cities.slice(),id=++wxToken;
+ if(!list.length)return;
+ try{
+  const j=await getJSON("https://api.open-meteo.com/v1/forecast?latitude="+list.map(c=>c.lat).join(",")+"&longitude="+list.map(c=>c.lon).join(",")+
+   "&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto");
+  if(id!==wxToken)return;
+  (Array.isArray(j)?j:[j]).forEach((r,i)=>{
+   const c=list[i];if(!c||!r||!r.current)return;
+   const w=wx(r.current.weather_code,r.current.is_day);
+   cityWx[c.lat+","+c.lon]={kind:w.kind,t:r.current.temperature_2m,hi:r.daily.temperature_2m_max[0],lo:r.daily.temperature_2m_min[0]};
+  });
+  if(!sheet.hidden)renderCities();
+ }catch(e){}
+}
+function setAddMode(on){
+ $("listHead").hidden=on;$("addHead").hidden=!on;$("cityList").hidden=on;$("addResults").hidden=!on;$("addBtn").hidden=on;
+ if(on){$("addQ").value="";addHint();setTimeout(()=>$("addQ").focus(),60);}
+ else sid++;
+}
+function addHint(){$("addResults").innerHTML="<p>输入城市名或拼音，例如 jiujinshan、巴黎、tokyo</p>";$("addResults").hidden=false;}
+function openSheet(){sheet.hidden=false;document.body.style.overflow="hidden";setAddMode(false);renderCities();loadCityWx();}
+function closeSheet(){sheet.hidden=true;document.body.style.overflow="";}
+function addCity(p){
+ if(cities.some(c=>near(c,p,0.15))){toast("“"+p.name+"”已经在列表里了");setAddMode(false);return;}
+ if(cities.length>=30){toast("最多添加 30 个城市");return;}
+ cities.push({name:p.name,lat:p.lat,lon:p.lon,sub:p.sub||""});
+ lsSet("wx_cities",cities);
+ toast("已添加 "+p.name);
+ setAddMode(false);renderCities();loadCityWx();
+}
+let addTimer;
+function addSearch(v){
+ const q=v.trim();
+ if(!q){sid++;addHint();return;}
+ findPlaces(q,(list,pending,failed)=>showResults($("addResults"),q,list,pending,failed,addCity));
+}
+$("addQ").addEventListener("input",e=>{clearTimeout(addTimer);const v=e.target.value;if(!v.trim()){sid++;addHint();return;}addTimer=setTimeout(()=>addSearch(v),250);});
+$("addHead").addEventListener("submit",e=>{e.preventDefault();clearTimeout(addTimer);addSearch($("addQ").value);});
+$("cityList").addEventListener("click",e=>{
+ const del=e.target.closest("[data-del]"),go=e.target.closest("[data-go]");
+ if(del){const c=cities.splice(+del.dataset.del,1)[0];lsSet("wx_cities",cities);renderCities();toast("已移除 "+c.name);}
+ else if(go){const c=cities[+go.dataset.go];closeSheet();loadWeather({name:c.name,lat:c.lat,lon:c.lon,sub:c.sub||""});}
+});
+$("cityBtn").addEventListener("click",openSheet);
+$("sheetBack").addEventListener("click",closeSheet);
+$("addBtn").addEventListener("click",()=>setAddMode(true));
+$("addCancel").addEventListener("click",()=>setAddMode(false));
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden){if(!$("addHead").hidden)setAddMode(false);else closeSheet();}});
+
+/* ---------- 刷新 ---------- */
+$("refreshBtn").addEventListener("click",()=>loadWeather(place));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&lastFetch&&Date.now()-lastFetch>15*60*1000)loadWeather(place);});
+
+/* ---------- PC：搜索结果键盘选择、/ 聚焦、小时预报滚轮与拖动 ---------- */
+function kbNav(e,box){
+ if(box.hidden||e.isComposing)return;
+ const items=Array.from(box.querySelectorAll("button"));if(!items.length)return;
+ const cur=items.findIndex(b=>b.classList.contains("kb"));
+ if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+  e.preventDefault();
+  const n=e.key==="ArrowDown"?(cur+1)%items.length:(cur<=0?items.length-1:cur-1);
+  items.forEach(b=>b.classList.remove("kb"));items[n].classList.add("kb");items[n].scrollIntoView({block:"nearest"});
+ }else if(e.key==="Enter"&&cur>=0){
+  e.preventDefault();clearTimeout(searchTimer);clearTimeout(addTimer);items[cur].click();
+ }
+}
+$("q").addEventListener("keydown",e=>{if(e.key==="Escape"){sid++;results.hidden=true;}else kbNav(e,results);});
+$("addQ").addEventListener("keydown",e=>kbNav(e,$("addResults")));
+if(matchMedia("(pointer:fine)").matches)$("q").placeholder="搜索城市（按 / 快速聚焦）";
+document.addEventListener("keydown",e=>{
+ if(e.key!=="/"||e.ctrlKey||e.metaKey||e.altKey||!sheet.hidden)return;
+ if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
+ e.preventDefault();$("q").focus();
+});
+(function(){
+ const main=$("main");
+ main.addEventListener("wheel",e=>{
+  const h=e.target.closest&&e.target.closest(".hourly");if(!h)return;
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+  const max=h.scrollWidth-h.clientWidth;if(max<=0)return;
+  if((e.deltaY<0&&h.scrollLeft<=0)||(e.deltaY>0&&h.scrollLeft>=max-1))return;
+  e.preventDefault();h.scrollLeft+=e.deltaY*(e.deltaMode===1?32:1);
+ },{passive:false});
+ let drag=null;
+ main.addEventListener("mousedown",e=>{
+  const h=e.target.closest&&e.target.closest(".hourly");if(!h||e.button!==0)return;
+  drag={h,x:e.clientX,l:h.scrollLeft};h.classList.add("dragging");
+ });
+ window.addEventListener("mousemove",e=>{if(drag)drag.h.scrollLeft=drag.l-(e.clientX-drag.x);});
+ window.addEventListener("mouseup",()=>{if(drag){drag.h.classList.remove("dragging");drag=null;}});
+})();
+
+/* ---------- 启动：先显示上次数据，再刷新 ---------- */
+(function init(){
+ const cache=lsGet("wx_cache");
+ if(cache&&cache.place&&cache.data){try{render(cache.place,cache.data,true);}catch(e){}}
+ loadWeather(place);
+})();
+</script>
+</body>
+</html>
